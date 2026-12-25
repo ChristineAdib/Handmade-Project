@@ -65,7 +65,9 @@ namespace HandoraApplication.Services
                 PhoneNumber = dto.PhoneNumber,
                 CreatedAt = DateTime.UtcNow,
                 Token = string.Empty,
-                IsEmailVerified = false,
+                IsEmailVerified = true,
+                EmailVerifiedAt = DateTime.UtcNow,
+                EmailConfirmed = true,
                 Bio = dto.Bio,
                 ProfileImage = profilePictureUrl
             };
@@ -82,38 +84,9 @@ namespace HandoraApplication.Services
 
             await _authRepo.AddToRoleAsync(user, dto.Role);
 
-            var expiryMinutes = int.TryParse(_configuration["OtpSettings:ExpiryMinutes"], out var parsedExpiry) ? parsedExpiry : OTP_EXPIRY_MINUTES;
-            var otpCode = GenerateOtp();
-            var otpVerification = new OtpVerification
-            {
-                UserId = user.Id,
-                Email = dto.Email,
-                OtpCode = otpCode,
-                ExpiresAt = DateTime.UtcNow.AddMinutes(expiryMinutes),
-                MaxAttempts = 5
-            };
+            _logger.LogInformation("Registration completed for {Email} without OTP.", dto.Email);
 
-            await _otpRepo.CreateAsync(otpVerification, ct);
-
-            var emailSent = await _emailService.SendOtpEmailAsync(dto.Email, otpCode, ct);
-            if (!emailSent)
-            {
-                _logger.LogWarning("Failed to send OTP email to {Email}", dto.Email);
-                throw new AuthException("Failed to send OTP email. Please try again.");
-            }
-
-            _logger.LogInformation("Registration initiated for {Email}. OTP sent.", dto.Email);
-
-            return new AuthResponseDto
-            {
-                UserId = user.Id,
-                Name = user.Name,
-                Email = user.Email!,
-                Token = string.Empty,
-                TokenExpiry = DateTime.UtcNow,
-                Roles = new List<string> { dto.Role },
-                ProfileImage = user.ProfileImage
-            };
+            return await BuildAuthResponseAsync(user);
         }
 
         public async Task<AuthResponseDto> LoginAsync(LoginDto dto, CancellationToken ct = default)
@@ -128,9 +101,6 @@ namespace HandoraApplication.Services
 
             if (user.IsDeleted)
                 throw new AuthException("Account not found.");
-
-            if (!user.IsEmailVerified)
-                throw new AuthException("Please verify your email before logging in.");
 
             return await BuildAuthResponseAsync(user);
         }

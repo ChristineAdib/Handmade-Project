@@ -38,7 +38,7 @@ namespace HandoraApi.Controllers
             CancellationToken ct)
         {
             var result = await _authService.RegisterAsync(dto, ct);
-            return Ok(ApiResponse<AuthResponseDto>.Ok(result, "Registration initiated. Please verify your email with the OTP sent to your inbox."));
+            return Ok(ApiResponse<AuthResponseDto>.Ok(result, "Registration successful."));
         }
 
         [HttpPost("verify-otp")]
